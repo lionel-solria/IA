@@ -1,0 +1,1 @@
+{"users": [{"login": "adm", "password": "123", "role": "analyse", "label": "Admin"}, {"login": "client", "password": "client", "role": "client", "label": "Client"}], "resources": []}

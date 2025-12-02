@@ -1,0 +1,471 @@
+
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BoviScan NextGen</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.1/jspdf.plugin.autotable.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js"></script>
+    <script>
+        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.worker.min.js';
+    </script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap');
+        body { font-family: 'Inter', sans-serif; }
+        .custom-scrollbar::-webkit-scrollbar { width: 6px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: #0b0f43; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #2a2f76; border-radius: 4px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #10b981; }
+        @keyframes fade-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        .animate-fade-in { animation: fade-in 0.5s ease-out forwards; }
+        @keyframes scan { 0% { top: 0; opacity: 0; } 50% { opacity: 1; } 100% { top: 100%; opacity: 0; } }
+        .scan-line { animation: scan 3s linear infinite; }
+    </style>
+    <script type="importmap">
+    {
+      "imports": {
+        "@google/genai": "https://aistudiocdn.com/@google/genai@^1.30.0"
+      }
+    }
+    </script>
+</head>
+<body class="bg-gradient-to-br from-[#0b0f43] via-[#11154f] to-[#000] text-[#f5f6ff] min-h-screen flex flex-col">
+
+    <!-- HEADER -->
+    <header id="app-header" class="hidden h-16 border-b border-[#2a2f76] bg-[#0b0f43]/80 backdrop-blur-md sticky top-0 z-50 px-6 flex items-center justify-between shadow-lg">
+        <div class="flex items-center gap-3">
+            <div class="w-8 h-8 rounded bg-emerald-500 flex items-center justify-center text-[#0b0f43] font-bold">
+                <i class="fa-solid fa-cow"></i>
+            </div>
+            <h1 class="text-xl font-bold tracking-tight text-white">BoviScan <span class="text-emerald-400 font-light">NextGen</span></h1>
+        </div>
+
+        <div class="flex items-center gap-6">
+            <nav id="admin-nav" class="hidden md:flex gap-1 bg-white/5 p-1 rounded-lg">
+                <button id="nav-analysis" class="px-4 py-1.5 rounded-md text-sm transition text-slate-400 hover:text-white">Analyse</button>
+                <button id="nav-users" class="px-4 py-1.5 rounded-md text-sm transition text-slate-400 hover:text-white">Utilisateurs</button>
+                <button id="nav-protocols" class="px-4 py-1.5 rounded-md text-sm transition text-slate-400 hover:text-white">Protocoles</button>
+                <button id="nav-client" class="px-4 py-1.5 rounded-md text-sm transition text-slate-400 hover:text-white">Fichiers</button>
+            </nav>
+
+            <div class="flex items-center gap-4">
+                 <!-- API Key Button -->
+                 <button id="btn-config" class="text-slate-400 hover:text-emerald-400" title="Configuration API Key">
+                    <i class="fa-solid fa-gear"></i>
+                </button>
+
+                <div class="text-right hidden sm:block">
+                    <div id="user-label" class="text-sm font-bold text-white"></div>
+                    <div id="user-role" class="text-xs text-slate-400 uppercase"></div>
+                </div>
+                <button id="btn-logout" class="w-10 h-10 rounded-full border border-slate-600 flex items-center justify-center text-slate-300 hover:bg-red-500 hover:text-white hover:border-red-500 transition-colors" title="Déconnexion">
+                    <i class="fa-solid fa-power-off"></i>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- MAIN CONTENT -->
+    <main class="flex-1 p-4 md:p-6 overflow-hidden relative">
+
+        <!-- VIEW: LOGIN -->
+        <div id="view-login" class="flex flex-col items-center justify-center min-h-[60vh] hidden">
+            <div class="w-full max-w-md p-8 rounded-2xl border border-[#2a2f76] bg-[#11154f] shadow-2xl relative overflow-hidden">
+                <div class="absolute top-0 left-0 w-full h-1 bg-emerald-500 scan-line opacity-50"></div>
+
+                <div class="text-center mb-8">
+                    <i class="fa-solid fa-cow text-5xl text-emerald-400 mb-4"></i>
+                    <h2 className="text-3xl font-bold text-white tracking-wide">BoviScan</h2>
+                    <p class="text-slate-400 text-sm mt-2">Intelligence Artificielle Bovine</p>
+                </div>
+
+                <form id="login-form" class="space-y-6">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-2">Identifiant</label>
+                        <input id="input-login" type="text" class="w-full bg-[#0b0f43]/50 border border-[#2a2f76] rounded-lg px-4 py-3 text-white focus:outline-none focus:border-emerald-500 transition-colors" placeholder="Ex: adm">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-2">Mot de passe</label>
+                        <input id="input-password" type="password" class="w-full bg-[#0b0f43]/50 border border-[#2a2f76] rounded-lg px-4 py-3 text-white focus:outline-none focus:border-emerald-500 transition-colors" placeholder="••••••">
+                    </div>
+
+                    <div id="login-error" class="hidden p-3 bg-red-500/10 border border-red-500/20 rounded-lg text-red-400 text-sm flex items-center gap-2">
+                        <i class="fa-solid fa-triangle-exclamation"></i>
+                        <span>Identifiants invalides</span>
+                    </div>
+
+                    <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-3 rounded-lg transition-all transform hover:scale-[1.02] shadow-lg shadow-emerald-900/20">Se Connecter</button>
+                </form>
+            </div>
+            <p class="mt-8 text-slate-500 text-xs">BoviScan NextGen &copy; 2024</p>
+        </div>
+
+        <!-- VIEW: CLIENT DASHBOARD -->
+        <div id="view-client" class="max-w-4xl mx-auto space-y-8 hidden">
+            <div class="bg-[#11154f] border border-[#2a2f76] rounded-xl p-8 shadow-xl">
+                <h2 class="text-2xl font-bold mb-6 flex items-center gap-3">
+                    <i class="fa-solid fa-cloud-arrow-up text-emerald-400"></i> Dépôt Vidéo (Simulation)
+                </h2>
+
+                <div class="border-2 border-dashed border-[#2a2f76] hover:border-emerald-500/50 rounded-xl p-10 text-center transition-colors bg-[#0b0f43]/30">
+                    <input type="file" accept="video/*" id="client-file-input" class="hidden">
+                    <label for="client-file-input" class="cursor-pointer flex flex-col items-center">
+                        <i class="fa-solid fa-file-video text-4xl text-slate-500 mb-4"></i>
+                        <span class="text-lg font-medium text-slate-300">Enregistrer une vidéo</span>
+                        <span class="text-sm text-slate-500 mt-2">Cliquez pour sélectionner un fichier qui sera placé dans <b>resources/</b></span>
+                    </label>
+                </div>
+            </div>
+
+            <div class="bg-[#11154f] border border-[#2a2f76] rounded-xl p-8 shadow-xl">
+                <h3 class="text-lg font-bold mb-4 text-slate-200">Ressources Enregistrées</h3>
+                <ul id="client-file-list" class="space-y-3">
+                    <!-- List items injected here -->
+                </ul>
+            </div>
+        </div>
+
+        <!-- VIEW: USER MANAGEMENT -->
+        <div id="view-users" class="max-w-4xl mx-auto space-y-8 hidden">
+            <div class="bg-[#11154f] border border-[#2a2f76] rounded-xl p-8 shadow-xl">
+                <h2 class="text-2xl font-bold mb-6 flex items-center gap-3">
+                    <i class="fa-solid fa-users text-emerald-400"></i> Gestion Utilisateurs
+                </h2>
+
+                <form id="create-user-form" class="grid grid-cols-1 md:grid-cols-5 gap-4 mb-8 bg-[#0b0f43]/50 p-4 rounded-lg border border-[#2a2f76]">
+                    <div class="md:col-span-1">
+                        <input id="new-user-login" type="text" placeholder="Identifiant" required class="w-full bg-[#11154f] border border-[#2a2f76] rounded px-3 py-2 text-white text-sm focus:border-emerald-500 outline-none">
+                    </div>
+                    <div class="md:col-span-1">
+                        <input id="new-user-password" type="password" placeholder="Mot de passe" required class="w-full bg-[#11154f] border border-[#2a2f76] rounded px-3 py-2 text-white text-sm focus:border-emerald-500 outline-none">
+                    </div>
+                    <div class="md:col-span-1">
+                        <select id="new-user-role" class="w-full bg-[#11154f] border border-[#2a2f76] rounded px-3 py-2 text-white text-sm focus:border-emerald-500 outline-none">
+                            <option value="client">Client</option>
+                            <option value="analyse">Admin/Analyse</option>
+                        </select>
+                    </div>
+                    <div class="md:col-span-1">
+                        <input id="new-user-label" type="text" placeholder="Nom Affiché" required class="w-full bg-[#11154f] border border-[#2a2f76] rounded px-3 py-2 text-white text-sm focus:border-emerald-500 outline-none">
+                    </div>
+                    <div class="md:col-span-1">
+                        <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2 rounded transition text-sm">
+                            <i class="fa-solid fa-plus mr-1"></i> Créer
+                        </button>
+                    </div>
+                </form>
+
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="border-b border-[#2a2f76] text-xs uppercase text-slate-400 bg-[#0b0f43]/50">
+                                <th class="px-4 py-3">Nom</th>
+                                <th class="px-4 py-3">Login</th>
+                                <th class="px-4 py-3">Rôle</th>
+                                <th class="px-4 py-3 text-right">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="user-list">
+                            <!-- User rows injected here -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- VIEW: PROTOCOL MANAGEMENT -->
+        <div id="view-protocols" class="max-w-4xl mx-auto space-y-8 hidden">
+            <div class="bg-[#11154f] border border-[#2a2f76] rounded-xl p-8 shadow-xl">
+                <h2 class="text-2xl font-bold mb-6 flex items-center gap-3">
+                    <i class="fa-solid fa-clipboard-check text-emerald-400"></i> Gestion des Protocoles
+                </h2>
+
+                <div class="mb-8 bg-[#0b0f43]/50 p-6 rounded-lg border border-[#2a2f76]">
+                    <h3 class="text-sm font-bold text-white mb-4 uppercase">Ajouter un nouveau protocole</h3>
+                    <div class="grid grid-cols-1 gap-4">
+                        <div>
+                            <input id="new-protocol-name" type="text" placeholder="Nom du protocole" required class="w-full bg-[#11154f] border border-[#2a2f76] rounded px-3 py-2 text-white text-sm focus:border-emerald-500 outline-none mb-2">
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <label class="flex-1 cursor-pointer bg-[#11154f] border border-[#2a2f76] rounded px-3 py-2 text-slate-300 text-sm hover:border-emerald-500 transition flex items-center gap-2">
+                                <i class="fa-solid fa-file-pdf"></i>
+                                <span id="protocol-file-label">Choisir un fichier PDF...</span>
+                                <input type="file" id="protocol-file-input" accept="application/pdf" class="hidden">
+                            </label>
+                            <button id="btn-add-protocol" class="bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2 px-6 rounded transition text-sm">
+                                <i class="fa-solid fa-upload mr-1"></i> Ajouter
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="border-b border-[#2a2f76] text-xs uppercase text-slate-400 bg-[#0b0f43]/50">
+                                <th class="px-4 py-3">Nom</th>
+                                <th class="px-4 py-3">Fichier</th>
+                                <th class="px-4 py-3">Date</th>
+                                <th class="px-4 py-3 text-right">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="protocol-list">
+                            <!-- Protocol rows injected here -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- VIEW: ANALYSIS DASHBOARD -->
+        <div id="view-analysis" class="grid lg:grid-cols-12 gap-6 h-[calc(100vh-140px)] overflow-hidden hidden">
+
+            <!-- LEFT: Video & Logs -->
+            <div class="lg:col-span-4 flex flex-col gap-4 overflow-y-auto">
+                <div class="bg-[#11154f] border border-[#2a2f76] rounded-xl p-6 shadow-xl">
+                    <h2 class="text-lg font-bold mb-4 text-white flex items-center gap-2">
+                        <i class="fa-solid fa-video text-emerald-400"></i> Source
+                    </h2>
+
+                    <div class="space-y-4">
+                        <!-- Local File -->
+                        <div class="flex gap-2">
+                            <input type="file" accept="video/*" id="analysis-file-input" class="hidden">
+                            <label for="analysis-file-input" class="flex-1 bg-[#0b0f43] border border-[#2a2f76] text-slate-300 py-2 px-3 rounded text-sm cursor-pointer hover:border-emerald-500 transition text-center truncate">
+                               <i class="fa-solid fa-folder-open mr-2"></i> Fichier Local...
+                            </label>
+                        </div>
+
+                        <!-- Resource Library -->
+                        <div class="bg-[#0b0f43] border border-[#2a2f76] rounded p-2 max-h-40 overflow-y-auto custom-scrollbar">
+                            <div class="text-[10px] uppercase font-bold text-slate-500 mb-2 px-1">Bibliothèque (Resources)</div>
+                            <div id="resource-library-list">
+                                <!-- Resources injected here -->
+                            </div>
+                        </div>
+
+                        <div class="flex gap-2 mb-2">
+                            <select id="analysis-granularity" class="w-full bg-[#0b0f43] border border-[#2a2f76] text-slate-300 py-2 px-3 rounded text-sm cursor-pointer outline-none focus:border-emerald-500">
+                                <option value="5">Précision: Basse (Rapide, 1 img/5s)</option>
+                                <option value="2">Précision: Moyenne (Standard, 1 img/2s)</option>
+                                <option value="1" selected>Précision: Haute (Détaillée, 1 img/1s)</option>
+                            </select>
+                        </div>
+
+                        <div class="flex gap-2">
+                            <button id="btn-show-protocol" class="flex-1 py-3 rounded-lg font-bold transition flex items-center justify-center gap-2 text-xs uppercase tracking-wide bg-blue-600/20 text-blue-400 border border-blue-600/50 hover:bg-blue-600/40">
+                                <i class="fa-solid fa-clipboard-list"></i> Protocole
+                            </button>
+                            <button id="btn-start-analysis" disabled class="flex-[2] py-3 rounded-lg font-bold transition flex items-center justify-center gap-2 text-sm uppercase tracking-wide bg-slate-700 text-slate-400 cursor-not-allowed">
+                                <i class="fa-solid fa-play"></i> Lancer l'Analyse
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-black rounded-xl border border-[#2a2f76] overflow-hidden relative aspect-video flex items-center justify-center group">
+                    <div id="no-video-placeholder" class="text-slate-600 flex flex-col items-center">
+                        <i class="fa-solid fa-eye-slash text-3xl mb-2"></i>
+                        <span class="text-xs">En attente de vidéo</span>
+                    </div>
+                    <video id="video-player" class="w-full h-full object-contain hidden" controls crossOrigin="anonymous"></video>
+
+                    <div id="analysis-overlay" class="absolute inset-0 z-10 bg-[#0b0f43]/80 flex flex-col items-center justify-center hidden">
+                        <div class="w-16 h-16 border-4 border-emerald-500/30 border-t-emerald-500 rounded-full animate-spin mb-4"></div>
+                        <p class="text-emerald-400 font-mono text-sm">Analyse IA en cours...</p>
+                        <p id="analysis-progress-text" class="text-slate-400 text-xs mt-1">0%</p>
+                    </div>
+                </div>
+
+                <div id="analysis-logs" class="bg-[#0b0f43] rounded-xl border border-[#2a2f76] p-4 flex-1 overflow-y-auto font-mono text-[10px] text-slate-400 shadow-inner max-h-[200px]">
+                    <!-- Logs go here -->
+                </div>
+            </div>
+
+            <!-- CENTER: Metrics -->
+            <div id="analysis-results" class="lg:col-span-4 bg-[#11154f] border border-[#2a2f76] rounded-xl p-6 shadow-xl flex flex-col overflow-y-auto">
+                <h2 class="text-lg font-bold mb-6 text-white flex items-center justify-between border-b border-[#2a2f76] pb-4">
+                    <span>Métriques Clés</span>
+                    <div class="flex gap-2">
+                        <button id="btn-download-pdf" class="hidden text-xs bg-white/10 px-2 py-1 rounded text-slate-300 hover:bg-white/20">
+                            <i class="fa-solid fa-file-pdf mr-1"></i> PDF
+                        </button>
+                        <span id="result-confidence" class="text-xs bg-white/10 px-2 py-1 rounded text-slate-300"></span>
+                    </div>
+                </h2>
+
+                <div id="results-empty" class="flex-1 flex flex-col items-center justify-center text-slate-600 opacity-50">
+                    <i class="fa-solid fa-chart-simple text-5xl mb-4"></i>
+                    <p class="text-sm">Aucune donnée</p>
+                </div>
+
+                <div id="results-content" class="space-y-6 animate-fade-in hidden">
+                    <!-- Pie Chart Replacement -->
+                    <div class="h-48 relative flex items-center justify-center">
+                         <div id="pie-chart-visual" class="w-40 h-40 rounded-full relative" style="background: conic-gradient(#10b981 0% 0%, #f59e0b 0% 0%, #ef4444 0% 0%);">
+                             <div class="absolute inset-4 bg-[#11154f] rounded-full flex items-center justify-center flex-col">
+                                 <div id="pie-center-text" class="text-2xl font-bold text-white">0%</div>
+                                 <div class="text-[10px] text-slate-400">EFFICACITÉ</div>
+                             </div>
+                         </div>
+                         <div class="absolute bottom-0 right-0 text-[10px] space-y-1 bg-[#0b0f43]/90 p-2 rounded border border-[#2a2f76]">
+                             <div class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-[#10b981]"></span> Ingestion <span id="pie-value-ingestion"></span></div>
+                             <div class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-[#f59e0b]"></span> Tri <span id="pie-value-sorting"></span></div>
+                             <div class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-[#ef4444]"></span> Inactivité <span id="pie-value-idling"></span></div>
+                         </div>
+                    </div>
+
+                    <!-- Scores -->
+                    <div class="bg-[#0b0f43] p-5 rounded-xl border border-[#2a2f76] space-y-4">
+                        <h3 class="text-sm font-bold text-white mb-2 flex items-center gap-2"><i class="fa-solid fa-sliders text-purple-400"></i> Indicateurs</h3>
+
+                        <div id="score-sorting">
+                            <div class="flex justify-between text-xs uppercase font-bold text-slate-400 mb-1">
+                                <span>Intensité du Tri</span><span class="score-val"></span>
+                            </div>
+                            <div class="h-2 bg-slate-800 rounded-full overflow-hidden"><div class="score-bar-fill h-full transition-all duration-1000"></div></div>
+                        </div>
+
+                        <div id="score-head">
+                            <div class="flex justify-between text-xs uppercase font-bold text-slate-400 mb-1">
+                                <span>Stabilité de la Tête</span><span class="score-val"></span>
+                            </div>
+                            <div class="h-2 bg-slate-800 rounded-full overflow-hidden"><div class="score-bar-fill h-full transition-all duration-1000"></div></div>
+                        </div>
+
+                        <div id="score-engagement">
+                            <div class="flex justify-between text-xs uppercase font-bold text-slate-400 mb-1">
+                                <span>Engagement</span><span class="score-val"></span>
+                            </div>
+                            <div class="h-2 bg-slate-800 rounded-full overflow-hidden"><div class="score-bar-fill h-full transition-all duration-1000"></div></div>
+                        </div>
+                    </div>
+
+                    <!-- Temporal Graph -->
+                    <div class="bg-[#0b0f43] p-4 rounded-xl border border-[#2a2f76]">
+                        <h4 class="text-xs font-bold text-white mb-2 uppercase">Analyse Temporelle</h4>
+                        <div class="relative h-24 w-full">
+                            <canvas id="temporal-chart" class="w-full h-full"></canvas>
+                        </div>
+                    </div>
+
+                    <!-- Recommendations -->
+                    <div class="bg-purple-900/20 p-4 rounded-lg border border-purple-500/20">
+                        <h4 class="text-xs font-bold text-purple-300 mb-2 uppercase">Conseils IA</h4>
+                        <ul id="recommendations-list" class="text-xs text-slate-300 space-y-1.5"></ul>
+                    </div>
+
+                    <!-- Methodology -->
+                    <div class="bg-blue-900/20 p-4 rounded-lg border border-blue-500/20">
+                        <h4 class="text-xs font-bold text-blue-300 mb-2 uppercase">Méthodologie</h4>
+                        <p id="methodology-text" class="text-xs text-slate-300 italic leading-relaxed"></p>
+                    </div>
+
+                    <!-- Relevance & Body Parts -->
+                    <div class="bg-[#0b0f43] p-4 rounded-xl border border-[#2a2f76] space-y-4">
+                        <h4 class="text-xs font-bold text-white uppercase flex justify-between">
+                            <span>Pertinence Vidéo</span>
+                            <span id="relevance-score" class="text-emerald-400"></span>
+                        </h4>
+                        <p id="relevance-text" class="text-[10px] text-slate-400 italic"></p>
+
+                        <div class="grid grid-cols-3 gap-2 pt-2 border-t border-[#2a2f76]">
+                            <div class="text-center">
+                                <div class="text-[10px] text-slate-500 uppercase">Nez</div>
+                                <div id="duration-nose" class="text-sm font-bold text-white">--</div>
+                            </div>
+                            <div class="text-center">
+                                <div class="text-[10px] text-slate-500 uppercase">Langue</div>
+                                <div id="duration-tongue" class="text-sm font-bold text-white">--</div>
+                            </div>
+                            <div class="text-center">
+                                <div class="text-[10px] text-slate-500 uppercase">Oreilles</div>
+                                <div id="duration-ears" class="text-sm font-bold text-white">--</div>
+                            </div>
+                        </div>
+
+                        <div class="pt-2 border-t border-[#2a2f76]">
+                            <div class="text-[10px] text-slate-500 uppercase mb-1">Interactions Sociales</div>
+                            <p id="social-interactions" class="text-xs text-slate-300"></p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- RIGHT: Timeline -->
+            <div class="lg:col-span-4 bg-[#11154f] border border-[#2a2f76] rounded-xl p-0 shadow-xl flex flex-col overflow-hidden">
+                <div class="p-6 border-b border-[#2a2f76] bg-[#11154f] z-10">
+                    <h2 class="text-lg font-bold text-white flex items-center gap-2">
+                        <i class="fa-solid fa-list-ul text-amber-400"></i> Chronologie
+                    </h2>
+                </div>
+
+                <div id="timeline-empty" class="flex-1 flex items-center justify-center text-slate-600 opacity-50 p-6">
+                    <div class="text-center">
+                        <i class="fa-solid fa-clock-rotate-left text-4xl mb-3"></i>
+                        <p class="text-sm">L'IA reconstruira la séquence temporelle ici</p>
+                    </div>
+                </div>
+
+                <div id="timeline-content" class="overflow-y-auto flex-1 p-4 space-y-4 custom-scrollbar">
+                    <!-- Timeline items -->
+                </div>
+            </div>
+
+        </div>
+
+    </main>
+
+    <!-- Protocol Modal (Selection) -->
+    <div id="protocol-selection-modal" class="hidden fixed inset-0 z-[60] bg-black/80 flex items-center justify-center p-4">
+        <div class="bg-[#11154f] border border-[#2a2f76] p-6 rounded-xl max-w-md w-full shadow-2xl">
+            <h3 class="text-xl font-bold text-white mb-4">Choisir le Protocole</h3>
+            <p class="text-slate-400 text-sm mb-4">Veuillez sélectionner le protocole d'analyse à utiliser pour cette vidéo.</p>
+
+            <div id="protocol-selection-list" class="space-y-2 mb-6 max-h-60 overflow-y-auto custom-scrollbar">
+                <!-- Protocols injected here -->
+            </div>
+
+            <div class="flex justify-end gap-2">
+                <button id="cancel-protocol-selection" class="px-4 py-2 rounded text-slate-400 hover:text-white">Annuler</button>
+                <button id="confirm-protocol-selection" class="px-4 py-2 bg-emerald-600 rounded text-white font-bold hover:bg-emerald-500" disabled>Confirmer</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Protocol Viewer Modal -->
+    <div id="protocol-modal" class="hidden fixed inset-0 z-[70] bg-black/90 flex items-center justify-center p-4">
+        <div class="bg-[#11154f] border border-[#2a2f76] p-6 rounded-xl max-w-4xl w-full shadow-2xl h-[85vh] flex flex-col">
+            <h3 class="text-xl font-bold text-white mb-4 flex items-center gap-2 justify-between">
+                <span><i class="fa-solid fa-clipboard-list text-blue-400"></i> <span id="protocol-viewer-title">Protocole</span></span>
+                <button id="close-protocol-viewer" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+            </h3>
+            <div class="overflow-y-auto custom-scrollbar flex-1 bg-[#0b0f43]/50 p-4 rounded border border-[#2a2f76] text-xs text-slate-300 font-mono whitespace-pre-wrap leading-relaxed" id="protocol-content">
+                <!-- Content injected via JS -->
+            </div>
+        </div>
+    </div>
+
+    <!-- API Key Modal -->
+    <div id="api-key-modal" class="hidden fixed inset-0 z-[60] bg-black/80 flex items-center justify-center p-4">
+        <div class="bg-[#11154f] border border-[#2a2f76] p-6 rounded-xl max-w-md w-full shadow-2xl">
+            <h3 class="text-xl font-bold text-white mb-4">Configuration API</h3>
+            <p class="text-slate-400 text-sm mb-4">Veuillez entrer votre clé API Gemini (Google Generative AI) pour activer l'analyse vidéo.</p>
+            <input id="api-key-input" type="password" class="w-full bg-[#0b0f43] border border-[#2a2f76] rounded p-3 text-white mb-4" placeholder="AIzaSy...">
+            <div class="flex justify-end gap-2">
+                <button id="close-modal" class="px-4 py-2 rounded text-slate-400 hover:text-white">Annuler</button>
+                <button id="save-api-key" class="px-4 py-2 bg-emerald-600 rounded text-white font-bold hover:bg-emerald-500">Sauvegarder</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Scripts -->
+    <script type="module" src="./js/app.js"></script>
+
+</body>
+</html>

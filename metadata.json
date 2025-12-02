@@ -1,0 +1,5 @@
+{
+  "name": "Copy of BoviScan NextGen",
+  "description": "Next-generation bovine behavior analysis application using Google Gemini 2.5 Flash for real-time video frame interpretation.",
+  "requestFramePermissions": []
+}
