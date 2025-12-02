@@ -292,6 +292,9 @@
                 <h2 class="text-lg font-bold mb-6 text-white flex items-center justify-between border-b border-[#2a2f76] pb-4">
                     <span>Métriques Clés</span>
                     <div class="flex gap-2">
+                        <button id="btn-upload-report" class="hidden text-xs bg-blue-600/20 text-blue-400 border border-blue-600/50 px-2 py-1 rounded hover:bg-blue-600/40" title="Envoyer le rapport sur le serveur">
+                            <i class="fa-solid fa-cloud-arrow-up mr-1"></i> Synchro
+                        </button>
                         <button id="btn-download-pdf" class="hidden text-xs bg-white/10 px-2 py-1 rounded text-slate-300 hover:bg-white/20">
                             <i class="fa-solid fa-file-pdf mr-1"></i> PDF
                         </button>
@@ -376,15 +379,15 @@
 
                         <div class="grid grid-cols-3 gap-2 pt-2 border-t border-[#2a2f76]">
                             <div class="text-center">
-                                <div class="text-[10px] text-slate-500 uppercase">Nez</div>
+                                <div class="text-2xl mb-1" title="Nez">👃</div>
                                 <div id="duration-nose" class="text-sm font-bold text-white">--</div>
                             </div>
                             <div class="text-center">
-                                <div class="text-[10px] text-slate-500 uppercase">Langue</div>
+                                <div class="text-2xl mb-1" title="Langue">👅</div>
                                 <div id="duration-tongue" class="text-sm font-bold text-white">--</div>
                             </div>
                             <div class="text-center">
-                                <div class="text-[10px] text-slate-500 uppercase">Oreilles</div>
+                                <div class="text-2xl mb-1" title="Oreilles">👂</div>
                                 <div id="duration-ears" class="text-sm font-bold text-white">--</div>
                             </div>
                         </div>

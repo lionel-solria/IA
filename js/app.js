@@ -127,6 +127,12 @@ const setupEventListeners = () => {
         getEl('protocol-modal').classList.add('hidden');
     });
     getEl('btn-download-pdf').addEventListener('click', downloadPDF);
+    getEl('btn-upload-report').addEventListener('click', () => {
+        alert("Rapport envoyé sur le serveur (Simulation). La vidéo reste en local.");
+        getEl('btn-upload-report').innerHTML = '<i class="fa-solid fa-check mr-1"></i> Envoyé';
+        getEl('btn-upload-report').classList.remove('bg-blue-600/20', 'text-blue-400', 'border-blue-600/50');
+        getEl('btn-upload-report').classList.add('bg-emerald-600/20', 'text-emerald-400', 'border-emerald-600/50');
+    });
 
     getEl('video-player').addEventListener('loadedmetadata', (e) => {
         state.analysis.videoDuration = e.target.duration;
@@ -883,7 +889,7 @@ const renderClientList = () => {
     `).join('');
 };
 
-const renderResourceLibrary = () => {
+const renderResourceLibrary = async () => {
     const libContainer = getEl('resource-library-list');
     const resources = resourceManager.getAll();
 
@@ -892,15 +898,29 @@ const renderResourceLibrary = () => {
         return;
     }
 
-    libContainer.innerHTML = resources.map(file => `
-        <div onclick="loadResourceVideo('${file.path}')" class="p-3 mb-2 rounded border border-[#2a2f76] bg-[#0b0f43]/50 hover:bg-[#2a2f76] cursor-pointer transition flex items-center gap-3 group">
+    // Prepare items with analysis check
+    const items = await Promise.all(resources.map(async (file) => {
+        let hasAnalysis = false;
+        if (file.type === 'db') {
+             // Check DB without full load if possible, or just load meta
+             try {
+                const data = await videoDB.getVideoData(file.name);
+                if (data && data.result) hasAnalysis = true;
+             } catch(e) {}
+        }
+
+        return `
+        <div onclick="loadResourceVideo('${file.path}')" class="p-3 mb-2 rounded border border-[#2a2f76] bg-[#0b0f43]/50 hover:bg-[#2a2f76] cursor-pointer transition flex items-center gap-3 group relative">
             <div class="text-emerald-500 text-lg group-hover:scale-110 transition"><i class="fa-solid fa-play-circle"></i></div>
             <div class="flex-1 overflow-hidden">
                 <div class="text-sm font-bold text-white truncate">${file.name}</div>
                 <div class="text-[10px] text-slate-400 truncate">${file.date}</div>
             </div>
-        </div>
-    `).join('');
+            ${hasAnalysis ? '<div class="absolute top-2 right-2 text-emerald-400" title="Analyse Disponible"><i class="fa-solid fa-clipboard-check"></i></div>' : ''}
+        </div>`;
+    }));
+
+    libContainer.innerHTML = items.join('');
 };
 
 const renderUserList = () => {
@@ -1006,6 +1026,7 @@ const renderResults = () => {
     emptyState.classList.add('hidden');
     content.classList.remove('hidden');
     getEl('btn-download-pdf').classList.remove('hidden');
+    getEl('btn-upload-report').classList.remove('hidden');
 
     // Confidence
     getEl('result-confidence').textContent = `Confiance: ${Math.round(result.confidence * 100)}%`;
@@ -1211,6 +1232,21 @@ const renderTemporalChart = (timeline) => {
     ctx.strokeStyle = '#34d399';
     ctx.lineWidth = 2;
     ctx.stroke();
+
+    // Axes
+    ctx.fillStyle = '#94a3b8'; // Slate 400
+    ctx.font = '10px sans-serif';
+
+    // Y Axis Labels
+    ctx.fillText('Ingestion', 2, height * 0.2);
+    ctx.fillText('Tri', 2, height * 0.6);
+    ctx.fillText('Pause', 2, height - 2);
+
+    // X Axis Labels (Time)
+    ctx.textAlign = 'right';
+    ctx.fillText(`${Math.round(maxTime)}s`, width - 2, height - 2);
+    ctx.textAlign = 'left';
+    ctx.fillText('0s', 2, height - 2);
 };
 
 // Start
